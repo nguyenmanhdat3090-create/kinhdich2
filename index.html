@@ -197,6 +197,23 @@ function renderParas(container, arr){
   arr.forEach(p=>{ const d=document.createElement('p'); d.className='para'; d.textContent=p; container.appendChild(d); });
 }
 
+function buildPrompt(r){
+  let s='Bạn là người giải thích Kinh Dịch bằng tiếng Việt, nói thật dễ hiểu, như đang trò chuyện với một người chưa biết gì về Dịch.\n\n';
+  s+='Câu hỏi của người hỏi: '+(r.question||'(không ghi câu hỏi)')+'\n\n';
+  s+='Quẻ chính: '+r.main.num+'. '+r.main.name+'\nLời quẻ: '+r.main.thoan.join(' ')+'\n\n';
+  if(r.moving.length){ s+='Hào động:\n'; r.moving.forEach(m=>{ s+=m.label+': '+m.text.join(' ')+'\n'; }); s+='\n'; }
+  else s+='Không có hào động.\n\n';
+  if(r.dung){ s+=r.dung.label+': '+r.dung.text.join(' ')+'\n\n'; }
+  if(r.changed){ s+='Quẻ biến: '+r.changed.num+'. '+r.changed.name+'\nLời quẻ biến: '+r.changed.thoan.join(' ')+'\n\n'; }
+  s+='Hãy trả lời bằng tiếng Việt, dưới 250 chữ, theo đúng 4 phần:\n';
+  s+='1) Quẻ này nói về tình hình gì, viết bằng lời thường.\n';
+  s+='2) Trả lời thẳng câu hỏi trong một hai câu (thuận, chưa thuận, hay cần cân nhắc).\n';
+  s+='3) Hai đến ba việc nên làm hoặc nên tránh, viết thành câu văn bình thường.\n';
+  s+='4) Một câu nhắc: đây là gợi ý tham khảo, quyết định vẫn thuộc về người hỏi.\n';
+  s+='Không dùng bảng, không dùng thuật ngữ khó nếu không cần thiết, và không nói chắc chắn điều gì sẽ xảy ra.';
+  return s;
+}
+
 function renderResult(r){
   const box = document.getElementById('result');
   box.style.display='block';
@@ -231,7 +248,24 @@ function renderResult(r){
     renderParas(box, r.changed.thoan);
   }
 
+  const aiBox = document.createElement('div');
   const btns = document.createElement('div'); btns.className='row no-print';
+  const ai = document.createElement('button'); ai.textContent='Luận giải dễ hiểu bằng AI';
+  ai.onclick = async ()=>{
+    ai.disabled=true; aiBox.innerHTML=''; aiBox.className='card'; aiBox.textContent='Đang luận giải...';
+    try{
+      if(!window.claude){ throw new Error('no'); }
+      const sample = await window.claude.use('sample');
+      if(!sample){ aiBox.textContent='Chức năng AI chưa sẵn sàng trên trang này. Bạn vẫn có thể sao chép luận giải và dán vào trò chuyện.'; ai.disabled=false; return; }
+      const prompt = buildPrompt(r);
+      const res = await sample(prompt, {modelTier:'default', onText:({text})=>{ aiBox.textContent=text; }});
+      aiBox.textContent = res.text;
+    }catch(e){
+      aiBox.textContent='Không luận giải được lúc này. Bạn có thể sao chép luận giải và dán vào trò chuyện.';
+    }
+    ai.disabled=false;
+  };
+  btns.appendChild(ai);
   const cp = document.createElement('button'); cp.className='alt'; cp.textContent='Sao chép luận giải';
   cp.onclick = ()=>{
     const text = toPlain(r);
@@ -239,7 +273,7 @@ function renderResult(r){
   };
   const pr = document.createElement('button'); pr.className='alt'; pr.textContent='In';
   pr.onclick = ()=>window.print();
-  btns.appendChild(cp); btns.appendChild(pr); box.appendChild(btns);
+  btns.appendChild(cp); btns.appendChild(pr); box.appendChild(btns); box.appendChild(aiBox);
   box.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
