@@ -254,14 +254,19 @@ function renderResult(r){
   ai.onclick = async ()=>{
     ai.disabled=true; aiBox.innerHTML=''; aiBox.className='card'; aiBox.textContent='Đang luận giải...';
     try{
-      if(!window.claude){ throw new Error('no'); }
+      if(!window.claude){ throw {message:'trang này chưa kết nối AI, hãy mở bằng link claude.ai chứ không phải file tải về'}; }
       const sample = await window.claude.use('sample');
       if(!sample){ aiBox.textContent='Chức năng AI chưa sẵn sàng trên trang này. Bạn vẫn có thể sao chép luận giải và dán vào trò chuyện.'; ai.disabled=false; return; }
       const prompt = buildPrompt(r);
       const res = await sample(prompt, {modelTier:'default', onText:({text})=>{ aiBox.textContent=text; }});
       aiBox.textContent = res.text;
     }catch(e){
-      aiBox.textContent='Không luận giải được lúc này. Bạn có thể sao chép luận giải và dán vào trò chuyện.';
+      const code = e && e.code ? e.code : '';
+      let why = 'lỗi không rõ';
+      if(code==='not_granted') why='bạn chưa cho phép trang gọi AI';
+      else if(code==='rate_limited') why='đã vượt giới hạn lượt dùng, thử lại sau ít phút';
+      else if(e && e.message) why=e.message;
+      aiBox.textContent='Không luận giải được: '+why+'. Bạn có thể sao chép luận giải và dán vào trò chuyện.';
     }
     ai.disabled=false;
   };
